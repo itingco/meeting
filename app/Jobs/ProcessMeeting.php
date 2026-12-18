@@ -1,5 +1,6 @@
 <?php
 namespace App\Jobs;
+use App\Support\RecordingFile;
 use App\Mail\MeetingMinutesMail;
 use App\Models\Meeting;
 use App\Models\MeetingRecipient;
@@ -46,7 +47,8 @@ class ProcessMeeting implements ShouldQueue
             }
             if (!$meeting->audio_path || !$storage->exists($meeting->audio_path)) {
                 $this->stage($meeting,'combining');
-                $ext=str_contains((string)$meeting->mime_type,'mp4')?'mp4':(str_contains((string)$meeting->mime_type,'ogg')?'ogg':'webm');
+                $format = RecordingFile::extension((string)$meeting->mime_type);
+                $ext=$format ?? (str_contains((string)$meeting->mime_type,'mp4')?'mp4':(str_contains((string)$meeting->mime_type,'ogg')?'ogg':'webm'));
                 $storage->makeDirectory($base);
 
                 /*
@@ -62,10 +64,10 @@ class ProcessMeeting implements ShouldQueue
                     if (!$storage->exists($chunk->local_path)) {
                         throw new RuntimeException('Potongan audio #'.$chunk->sequence.' hilang.');
                     }
-                    $startsNewSession = $index===0 || $this->startsNewContainer(
+                    $startsNewSession = $index===0 || (!$format && $this->startsNewContainer(
                         $storage->path($chunk->local_path),
                         (string)$meeting->mime_type
-                    );
+                    ));
                     if ($startsNewSession && $current) {
                         $groups[]=$current;
                         $current=[];
@@ -93,7 +95,9 @@ class ProcessMeeting implements ShouldQueue
                 if (count($sessionFiles)===1) {
                     $this->ffmpeg([
                         '-nostdin','-hide_banner','-loglevel','error','-y',
+                        ...($format ? RecordingFile::inputOptions($format) : []),
                         '-i',$sessionFiles[0],
+                        ...($format ? ['-map','0:a:0','-map_metadata','-1'] : []),
                         '-vn','-ac','1','-ar','16000','-c:a','aac','-b:a','48k',
                         $storage->path($final)
                     ]);

@@ -1,7 +1,7 @@
 @extends('components.layout')
 @section('title','Dashboard')
 @section('content')
-<div class="hero"><div><div class="eyebrow">MEETING INTELLIGENCE</div><h1>Rapat selesai, <em>notulen siap.</em></h1><p>Ketuk mikrofon untuk mulai atau berhenti merekam. Audio disimpan bertahap, lalu sistem otomatis memproses notulen.</p></div><div class="hero-graphic"><span>◉</span><div class="hero-bars">▂ ▅ ▇ ▄ ▆ ▂ ▄ ▇ ▅</div></div></div>
+<div class="hero"><div><div class="eyebrow">MEETING INTELLIGENCE</div><h1>Rapat selesai, <em>notulen siap.</em></h1><p>Rekam langsung atau unggah rekaman dari HP. Audio disimpan bertahap, lalu sistem otomatis memproses notulen.</p></div><div class="hero-graphic"><span>◉</span><div class="hero-bars">▂ ▅ ▇ ▄ ▆ ▂ ▄ ▇ ▅</div></div></div>
 @if($demo)<div class="alert warning"><b>Mode demo aktif.</b> Notulen adalah simulasi dan tidak berasal dari transkrip asli. Matikan <code>MEETING_DEMO_AI</code> untuk hasil nyata.</div>@endif
 <div class="grid-main">
 <section class="panel recorder-card" id="recorder-root" data-create-url="{{ route('meetings.store') }}" data-url-base="{{ url('/meetings') }}">
@@ -24,7 +24,27 @@
 <div class="alert error hidden" id="recorder-error"></div><div class="alert success hidden" id="recorder-success"></div>
 <p class="muted mini">Saat merekam, aplikasi akan meminta Screen Wake Lock agar layar tidak mati otomatis pada browser yang mendukung. Jika layar dikunci manual atau OS menghentikan mikrofon, aplikasi akan mencoba melanjutkan rekaman saat layar dibuka kembali. Audio pada saat mikrofon benar-benar dihentikan oleh OS tidak dapat dipulihkan. HTTPS tetap diperlukan untuk akses mikrofon.</p>
 </section>
-<aside class="stack aside"><section class="panel feature-card"><div class="mini-icon amber">☁</div><h3>Backup bertahap</h3><p>Potongan audio dikirim ke server sekitar setiap 15 detik dan diupload ke Google Drive melalui antrean. Saat halaman masuk background, recorder juga diminta menutup chunk aktif agar bagian terakhir lebih aman.</p></section><section class="panel feature-card"><div class="mini-icon blue">✧</div><h3>Status terpantau</h3><p>Lihat jumlah antrean, jumlah audio yang sudah masuk Drive, tahap transkripsi, PDF, dan email.</p></section><section class="panel feature-card"><div class="mini-icon green">✉</div><h3>PDF &amp; email</h3><p>Hasil ditujukan ke <b>{{ config('meeting.initial_recipient') }}</b> ketika pengiriman email diaktifkan.</p><p class="mini muted">Pengiriman: {{ config('meeting.mail_enabled') ? 'aktif' : 'nonaktif' }}</p></section></aside>
+<aside class="stack aside">
+<form id="phone-upload" class="panel feature-card stack" style="min-width:0;gap:12px" data-formats="{{ json_encode(\App\Support\RecordingFile::formats()) }}">
+    <div>
+        <h3>Unggah rekaman HP</h3>
+        <p>Pilih file asli dari aplikasi perekam suara. Tidak perlu mengaktifkan mikrofon.</p>
+    </div>
+    <div>
+        <label class="field-label" for="phone-title">Judul meeting</label>
+        <input id="phone-title" maxlength="180" placeholder="Otomatis dari nama file">
+    </div>
+    <div>
+        <label class="field-label" for="phone-file">File rekaman</label>
+        <input type="file" id="phone-file" required style="width:100%;max-width:100%" accept="audio/*,.m4a,.mp4,.3gp,.3ga,.3gpp,.aac,.amr,.mp3,.wav,.ogg,.oga,.opus,.webm,.flac">
+        <p>M4A, MP4, 3GP, 3GA, AAC, AMR, MP3, WAV, OGG, Opus, WebM atau FLAC. Maksimal 1 GB (1.024 MB).</p>
+    </div>
+    <button type="submit" class="button primary wide">Unggah &amp; buat notulen</button>
+    <progress hidden style="width:100%;accent-color:var(--orange)" max="100" value="0" aria-label="Progres unggahan"></progress>
+    <div role="status" class="muted mini" style="overflow-wrap:anywhere"></div>
+</form>
+<script defer src="{{ asset('js/phone-upload.js') }}?v=2"></script>
+<section class="panel feature-card"><div class="mini-icon amber">☁</div><h3>Backup bertahap</h3><p>Potongan audio dikirim ke server sekitar setiap 15 detik dan diupload ke Google Drive melalui antrean. Saat halaman masuk background, recorder juga diminta menutup chunk aktif agar bagian terakhir lebih aman.</p></section><section class="panel feature-card"><div class="mini-icon blue">✧</div><h3>Status terpantau</h3><p>Lihat jumlah antrean, jumlah audio yang sudah masuk Drive, tahap transkripsi, PDF, dan email.</p></section><section class="panel feature-card"><div class="mini-icon green">✉</div><h3>PDF &amp; email</h3><p>Hasil ditujukan ke <b>{{ config('meeting.initial_recipient') }}</b> ketika pengiriman email diaktifkan.</p><p class="mini muted">Pengiriman: {{ config('meeting.mail_enabled') ? 'aktif' : 'nonaktif' }}</p></section></aside>
 </div>
 @if($historyAccess)
 <section class="panel list-panel"><div class="section-heading"><div><div class="eyebrow">RIWAYAT MEETING</div><h2>Rekaman terbaru</h2></div><span class="muted mini">{{ $meetings->total() }} meeting</span></div>

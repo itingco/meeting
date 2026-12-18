@@ -1,5 +1,6 @@
 <?php
 namespace App\Jobs;
+use App\Support\RecordingFile;
 use App\Models\MeetingChunk;
 use App\Services\GoogleDriveService;
 use Illuminate\Bus\Queueable;
@@ -24,9 +25,9 @@ class UploadChunkToDrive implements ShouldQueue
         if ($chunk->drive_file_id) return;
         try {
             $chunk->update(['drive_status'=>'uploading','drive_error'=>null]);
-            $ext=str_contains($chunk->mime_type,'mp4')?'mp4':(str_contains($chunk->mime_type,'ogg')?'ogg':'webm');
+            $ext=RecordingFile::extension($chunk->mime_type) ?? (str_contains($chunk->mime_type,'mp4')?'mp4':(str_contains($chunk->mime_type,'ogg')?'ogg':'webm'));
             $id=$drive->upload($chunk->meeting,Storage::disk('local')->path($chunk->local_path),
-                'chunk_'.str_pad((string)$chunk->sequence,6,'0',STR_PAD_LEFT).'.'.$ext,$chunk->mime_type);
+                'chunk_'.str_pad((string)$chunk->sequence,6,'0',STR_PAD_LEFT).'.'.$ext,str_replace(';source=file','',$chunk->mime_type));
             $chunk->update(['drive_file_id'=>$id,'drive_status'=>'uploaded','drive_error'=>null]);
         } catch (Throwable $e) {
             $chunk->update(['drive_status'=>'failed','drive_error'=>mb_substr($e->getMessage(),0,500)]);

@@ -1,5 +1,6 @@
 <?php
 namespace App\Http\Controllers;
+use App\Support\RecordingFile;
 use App\Jobs\ProcessMeeting;
 use App\Jobs\UploadArtifactsToDrive;
 use App\Jobs\UploadChunkToDrive;
@@ -33,6 +34,12 @@ class MeetingController extends Controller
     public function store(Request $request)
     {
         $input = $request->validate(['title' => 'nullable|string|max:180']);
+        if ($request->has('file_format')) {
+            $request->validate(['file_format'=>'required|string|max:10', 'header'=>'required|file|max:1']);
+            if (!RecordingFile::matches($request->input('file_format'), $request->file('header')->getRealPath())) {
+                return response()->json(['error'=>'Format file tidak sesuai. Pilih file asli dari perekam suara.'], 422);
+            }
+        }
         $meeting = Meeting::create([
             'uuid' => (string) Str::uuid(), 'user_id' => $request->user()->id,
             'title' => trim($input['title'] ?? '') ?: 'Meeting '.now()->format('d-m-Y H:i'),
@@ -66,10 +73,20 @@ class MeetingController extends Controller
         if ($meeting->status !== 'recording') return response()->json(['error' => 'Meeting bukan status recording.'], 409);
         $request->validate(['sequence'=>'required|integer|min:0|max:100000', 'audio'=>'required|file|max:8192', 'mime_type'=>'required|string|max:100']);
         $mime = $request->string('mime_type')->toString();
-        if (!preg_match('#^(audio/(webm|mp4|ogg|mpeg|x-m4a)|video/webm)(;.*)?$#i', $mime)) {
+        $format = RecordingFile::extension($mime);
+        if (!$format && !preg_match('#^(audio/(webm|mp4|ogg|mpeg|x-m4a)|video/webm)(;.*)?$#i', $mime)) {
             return response()->json(['error' => 'Jenis audio tidak didukung.'], 422);
         }
         $sequence = (int) $request->input('sequence');
+        if ($format && ($sequence >= 1024 || $request->file('audio')->getSize() > 1024 * 1024)) {
+            return response()->json(['error'=>'Batas unggahan 1024 bagian, maksimal 1 MB per bagian.'], 422);
+        }
+        if ($format && $sequence === 0 && !RecordingFile::matches($format, $request->file('audio')->getRealPath())) {
+            return response()->json(['error'=>'Isi file tidak sesuai dengan format rekaman yang dipilih.'], 422);
+        }
+        if ($meeting->mime_type && $meeting->mime_type !== $mime) {
+            return response()->json(['error'=>'Format rekaman berubah.'], 409);
+        }
         $existing = MeetingChunk::where('meeting_id', $meeting->id)->where('sequence', $sequence)->first();
         if ($existing) return response()->json(['ok'=>true,'sequence'=>$sequence,'duplicate'=>true]);
         $path = 'meetings/'.$meeting->uuid.'/chunks/'.str_pad((string)$sequence,6,'0',STR_PAD_LEFT).'.part';
