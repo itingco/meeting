@@ -52,7 +52,17 @@
 })();
 </script>
 @elseif(in_array($rev['state'] ?? '', ['failed','queued','running'], true))
-<p class="alert warning">Ringkasan gagal atau melewati batas waktu. Hasil sebelumnya tetap tersedia. Periksa worker dan log sebelum mencoba lagi.</p>
+<p class="alert warning">
+@if(($rev['reason'] ?? '') === 'empty')
+AI belum menemukan poin yang dapat didukung dari transkrip. Buka “Lihat transkrip lengkap” di bawah dan periksa apakah percakapan terbaca.
+@elseif(($rev['reason'] ?? '') === 'format')
+Format jawaban AI tidak dapat dibaca. Periksa log aplikasi.
+@elseif($rev['state'] === 'failed')
+Ringkas ulang gagal. Periksa log aplikasi dan worker processing.
+@else
+Batas waktu status terlewati. Periksa antrean sebelum mencoba lagi.
+@endif
+Hasil sebelumnya tetap tersedia.</p>
 @elseif(!trim((string) $meeting->transcript))
 <p>Transkrip tidak tersedia untuk rapat ini.</p>
 @elseif(config('meeting.demo_ai'))
@@ -84,7 +94,7 @@
 @endif
 @endif
 @if($meeting->transcript)<details class="transcript"><summary>Lihat transkrip lengkap</summary><pre>{{ $meeting->transcript }}</pre></details>@endif
-<p class="mini muted">Diagnostik server: <code>storage/logs/processing-worker.log</code>, <code>storage/logs/drive-worker.log</code>, dan <code>storage/logs/laravel.log</code>. Progres halaman ini diperbarui setiap 5 detik.</p>
+<p class="mini muted">Diagnostik server: <code>storage/logs/worker-processing.log</code>, <code>storage/logs/worker-drive.log</code>, dan <code>storage/logs/laravel.log</code>. Progres halaman ini diperbarui setiap 5 detik.</p>
 </div>
 <script>
 (()=>{

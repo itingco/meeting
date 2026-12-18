@@ -69,8 +69,13 @@ class ResummarizeMeeting implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        $this->change(['queued','running'], function ($m, $rev) {
+        $this->change(['queued','running'], function ($m, $rev) use ($e) {
             $rev['state'] = 'failed';
+            $rev['reason'] = match ($e?->getCode()) {
+                7101 => 'empty',
+                7102 => 'format',
+                default => 'other',
+            };
             $m->update(['notes' => array_merge($m->notes, ['_revision' => $rev])]);
         });
     }
