@@ -21,6 +21,58 @@
 </div></div>
 @endif
 <div class="metrics"><div><span>STATUS EMAIL</span><strong id="email-state">{{ $meeting->emailed_at ? 'Terkirim' : (config('meeting.mail_enabled') ? 'Belum terkirim' : 'Nonaktif') }}</strong></div><div><span>STATUS FILE FINAL DRIVE</span><strong id="drive-state">{{ config('meeting.drive_enabled') ? ucfirst($meeting->drive_status) : 'Nonaktif' }}</strong></div><div><span>JUMLAH AUDIO</span><strong>{{ $meeting->chunks_count }}</strong></div></div>
+@if($meeting->status === 'completed' && $meeting->notes)
+@php
+    $rev = $meeting->notes['_revision'] ?? [];
+    $revBusy = \App\Jobs\ResummarizeMeeting::busy($rev);
+@endphp
+@if(!empty($rev['updated']))
+<p class="mini">Notulen diperbarui {{ $rev['updated'] }}. Status email dan Drive di atas mengacu pada pengiriman sebelumnya.</p>
+@endif
+@if($canChange)
+<div class="manual-actions">
+<div><b>Ringkas ulang per departemen</b>
+<p class="mini muted">Gunakan transkrip tersimpan. PDF baru hanya tersedia di aplikasi. Email dan Drive tidak dikirim ulang.</p>
+@if($revBusy)
+<p id="rev-status" role="status">{{ $rev['state'] === 'queued' ? 'Menunggu worker processing…' : 'AI sedang merangkum ulang…' }}</p>
+<script>
+(() => {
+ const pollRevision = async () => {
+   try {
+     const r = await fetch(@json(route('meetings.revision-status',$meeting)), {headers:{Accept:'application/json'},cache:'no-store'});
+     if (r.ok) {
+       const result = await r.json();
+       if (!result.busy) { location.reload(); return; }
+       if (result.state === 'running') document.getElementById('rev-status').textContent='AI sedang merangkum ulang…';
+     }
+   } catch(e) {}
+   setTimeout(pollRevision,5000);
+ };
+ setTimeout(pollRevision,5000);
+})();
+</script>
+@elseif(in_array($rev['state'] ?? '', ['failed','queued','running'], true))
+<p class="alert warning">Ringkasan gagal atau melewati batas waktu. Hasil sebelumnya tetap tersedia. Periksa worker dan log sebelum mencoba lagi.</p>
+@elseif(!trim((string) $meeting->transcript))
+<p>Transkrip tidak tersedia untuk rapat ini.</p>
+@elseif(config('meeting.demo_ai'))
+<p>Ringkas ulang tidak tersedia dalam mode demo.</p>
+@endif
+</div>
+<div class="button-row">
+@if(!$revBusy && trim((string) $meeting->transcript) && !config('meeting.demo_ai'))
+<form method="post" action="{{ route('meetings.resummarize',$meeting) }}" onsubmit="if(!confirm('Buat ringkasan dan PDF baru dari transkrip? Pemakaian AI dapat dikenai biaya.')) return false; this.querySelector('button').disabled=true;">
+@csrf
+<button type="submit" class="button primary">Ringkas Ulang AI</button>
+</form>
+@endif
+@if(!empty($rev['previous']) && str_ends_with($rev['previous'], '.pdf') && \Illuminate\Support\Facades\Storage::disk('local')->exists($rev['previous']))
+<a class="button secondary" href="{{ route('meetings.previous-pdf',$meeting) }}">PDF sebelumnya</a>
+@endif
+</div>
+</div>
+@endif
+@endif
 @if($meeting->notes)
 @if(!empty($meeting->notes['departments']))
 @include('partials.department-minutes', ['meeting' => $meeting])

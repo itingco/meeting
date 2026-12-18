@@ -10,7 +10,7 @@ use RuntimeException;
 /** Creates a real PDF directly from notes; never depends on DOCX. */
 class PdfMinutesService
 {
-    public function create(Meeting $meeting): string
+    public function create(Meeting $meeting, bool $revision = false): string
     {
         if (!class_exists(Dompdf::class)) {
             throw new RuntimeException('Dompdf belum terpasang. Jalankan: composer require dompdf/dompdf:^3.1');
@@ -37,7 +37,7 @@ class PdfMinutesService
             throw new RuntimeException('PDF notulen gagal dihasilkan atau tidak valid.');
         }
 
-        $relative = 'meetings/'.$meeting->uuid.'/notulen-'.$meeting->started_at->format('Ymd-His').'.pdf';
+        $relative = 'meetings/'.$meeting->uuid.'/notulen-'.$meeting->started_at->format('Ymd-His').($revision ? '-'.\Illuminate\Support\Str::uuid() : '').'.pdf';
         $storage = Storage::disk('local');
         $storage->makeDirectory(dirname($relative));
         if (!$storage->put($relative, $data)) {
@@ -46,3 +46,4 @@ class PdfMinutesService
         return $relative;
     }
 }
+

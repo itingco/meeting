@@ -19,6 +19,9 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/meetings/{meeting}/status', [MeetingController::class, 'status'])->name('meetings.status');
     Route::post('/meetings/{meeting}/chunks', [MeetingController::class, 'uploadChunk'])->name('meetings.chunks');
     Route::post('/meetings/{meeting}/finish', [MeetingController::class, 'finish'])->name('meetings.finish');
+    Route::post('/meetings/{meeting}/resummarize', [\App\Http\Controllers\MeetingRevisionController::class, 'store'])->middleware('throttle:4,1')->name('meetings.resummarize');
+    Route::get('/meetings/{meeting}/revision-status', [\App\Http\Controllers\MeetingRevisionController::class, 'status'])->name('meetings.revision-status');
+    Route::get('/meetings/{meeting}/previous-pdf', [\App\Http\Controllers\MeetingRevisionController::class, 'previous'])->name('meetings.previous-pdf');
     Route::post('/meetings/{meeting}/repair', [MeetingController::class, 'repair'])->middleware('throttle:8,1')->name('meetings.repair');
     Route::post('/meetings/{meeting}/generate', [MeetingController::class, 'generate'])->middleware('throttle:8,1')->name('meetings.generate');
     Route::post('/meetings/{meeting}/sync-drive', [MeetingController::class, 'syncDrive'])->middleware('throttle:8,1')->name('meetings.sync-drive');
@@ -39,3 +42,4 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     });
 });
+
