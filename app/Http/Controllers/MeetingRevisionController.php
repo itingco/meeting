@@ -27,6 +27,9 @@ class MeetingRevisionController extends Controller
                 return 'Rapat harus selesai dan memiliki notulen serta transkrip.';
             }
             $notes = $m->notes;
+            if (!empty($notes['_review']) && !hash_equals(\App\Services\PointReview::version($m), (string)$request->input('replace_reviewed',''))) {
+                return 'Notulen telah dikoreksi. Periksa kembali sebelum merangkum ulang.';
+            }
             $rev = $notes['_revision'] ?? [];
             if (ResummarizeMeeting::busy($rev)) return 'Ringkasan ulang masih diproses.';
             $notes['_revision'] = [

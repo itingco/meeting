@@ -43,8 +43,10 @@ def main() -> int:
     )
 
     # Lazy iterator: force decoding and inference before returning to PHP.
-    text = " ".join(part.text.strip() for part in segments if part.text.strip()).strip()
-    print(json.dumps({"text": text}, ensure_ascii=False), flush=True)
+    rows = [[round(part.start, 2), round(part.end, 2), part.text.strip()]
+            for part in segments if part.text.strip()]
+    text = " ".join(row[2] for row in rows).strip()
+    print(json.dumps({"text": text, "timings": rows}, ensure_ascii=False), flush=True)
     return 0
 
 
@@ -56,3 +58,4 @@ if __name__ == "__main__":
     except Exception as error:
         print(f"Transkripsi Whisper gagal ({type(error).__name__}): {error}", file=sys.stderr)
         sys.exit(1)
+

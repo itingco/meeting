@@ -49,7 +49,12 @@ class MeetingAiService
         }
     }
 
-    private function transcribeWhisper(string $path): string
+    public function indexLocalAudio(string $path): void
+    {
+        $this->transcribeWhisper($path, true);
+    }
+
+    private function transcribeWhisper(string $path, bool $indexOnly = false): string
     {
         $python = trim((string) config('meeting.whisper_python'));
         $script = base_path('scripts/whisper_transcribe.py');
@@ -83,6 +88,14 @@ class MeetingAiService
         if (!is_array($data) || !is_string($data['text'] ?? null)) {
             throw new RuntimeException('Output transkripsi Whisper tidak valid. Periksa log worker processing.');
         }
+        if (is_array($data['timings'] ?? null)) {
+            try { PointReview::saveTimes($path, $data['timings']); }
+            catch (\Throwable $e) {
+                if ($indexOnly) throw $e;
+                report($e);
+            }
+        } elseif ($indexOnly) throw new RuntimeException('Perbarui script Whisper untuk penanda waktu.');
+        if ($indexOnly) return '';
         $text = trim($data['text']);
         if ($text === '') {
             throw new RuntimeException('Whisper tidak menemukan percakapan pada potongan audio. Cek mikrofon dan rekaman.');
@@ -143,6 +156,9 @@ class MeetingAiService
             'departments' => [['name' => 'DEMO', 'points' => ['Simulasi tanpa rekaman asli.']]],
         ];
         if (!trim($transcript)) throw new RuntimeException('Transkrip kosong. Pastikan audio dapat diputar.');
+        if (!empty($meeting->user_id)) {
+            $transcript = PointReview::apply($transcript, PointReview::vocabulary($meeting));
+        }
         // Hierarchical reduction menjaga rapat panjang tidak langsung melewati context model.
         $parts = preg_split('/(?<=\s)/u', $transcript, -1, PREG_SPLIT_NO_EMPTY);
         $segments = []; $current = '';

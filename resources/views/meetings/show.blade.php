@@ -71,8 +71,9 @@ Hasil sebelumnya tetap tersedia.</p>
 </div>
 <div class="button-row">
 @if(!$revBusy && trim((string) $meeting->transcript) && !config('meeting.demo_ai'))
-<form method="post" action="{{ route('meetings.resummarize',$meeting) }}" onsubmit="if(!confirm('Buat ringkasan dan PDF baru dari transkrip? Pemakaian AI dapat dikenai biaya.')) return false; this.querySelector('button').disabled=true;">
+<form method="post" action="{{ route('meetings.resummarize',$meeting) }}" onsubmit="if(!confirm('Ringkasan baru mengganti poin dan penanda manual. Riwayat koreksi tetap tersedia. Lanjutkan? Pemakaian AI dapat dikenai biaya.')) return false; this.querySelector('button').disabled=true;">
 @csrf
+<input type="hidden" name="replace_reviewed" value="{{ \App\Services\PointReview::version($meeting) }}">
 <button type="submit" class="button primary">Ringkas Ulang AI</button>
 </form>
 @endif
@@ -85,7 +86,11 @@ Hasil sebelumnya tetap tersedia.</p>
 @endif
 @if($meeting->notes)
 @if(!empty($meeting->notes['departments']))
+@if($meeting->status === 'completed')
+@include('partials.point-review')
+@else
 @include('partials.department-minutes', ['meeting' => $meeting])
+@endif
 @else
 <div class="content-section"><h3>Ringkasan eksekutif</h3><p>{{ $meeting->notes['executive_summary'] ?? '—' }}</p></div>
 <div class="content-section"><h3>Keputusan</h3><ul>@forelse($meeting->notes['decisions'] ?? [] as $line)<li>{{ $line }}</li>@empty<li>Belum disebutkan.</li>@endforelse</ul></div>

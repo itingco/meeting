@@ -4,6 +4,7 @@ use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MeetingPointController;
 Route::redirect('/', '/meetings');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -28,6 +29,11 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::post('/meetings/{meeting}/retry', [MeetingController::class, 'generate'])->name('meetings.retry');
     Route::get('/meetings/{meeting}/pdf', [MeetingController::class, 'pdf'])->name('meetings.pdf');
     Route::get('/meetings/{meeting}/word', [MeetingController::class, 'pdf'])->name('meetings.word'); // kompatibilitas tautan lama
+    Route::get('/meetings/{meeting}/stream', [MeetingPointController::class,'stream'])->name('meetings.stream');
+    Route::post('/meetings/{meeting}/points', [MeetingPointController::class,'save'])->middleware('throttle:30,1')->name('meetings.points');
+    Route::post('/meetings/{meeting}/index-audio', [MeetingPointController::class,'index'])->middleware('throttle:3,1')->name('meetings.index-audio');
+    Route::get('/meetings/{meeting}/audio-progress', [MeetingPointController::class,'progress'])->name('meetings.audio-progress');
+    Route::post('/meetings/{meeting}/forget/{rule}', [MeetingPointController::class,'forget'])->whereNumber('rule')->name('meetings.forget');
     Route::get('/meetings/{meeting}/audio', [MeetingController::class, 'audio'])->name('meetings.audio');
     Route::middleware('can:manage-settings')->group(function () {
         Route::get('/settings/recipients', [SettingController::class, 'recipients'])->name('settings.recipients');
