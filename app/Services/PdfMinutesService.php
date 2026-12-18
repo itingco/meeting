@@ -39,7 +39,20 @@ class PdfMinutesService
 
         $relative = 'meetings/'.$meeting->uuid.'/notulen-'.$meeting->started_at->format('Ymd-His').($revision ? '-'.\Illuminate\Support\Str::uuid() : '').'.pdf';
         $storage = Storage::disk('local');
-        $storage->makeDirectory(dirname($relative));
+        // Flysystem can attempt chmod even when the meeting directory already exists.
+        // Reuse existing directories as-is, including those owned by a deployment user.
+        $dir = dirname($relative);
+        $localDir = $storage->path($dir);
+        clearstatcache(true, $localDir);
+        if (!is_dir($localDir)) {
+            if (!$storage->makeDirectory($dir) && !is_dir($localDir)) {
+                throw new RuntimeException('Gagal membuat folder PDF: '.$dir);
+            }
+            clearstatcache(true, $localDir);
+        }
+        if (!is_writable($localDir) || !is_executable($localDir)) {
+            throw new RuntimeException('Worker tidak bisa menulis atau mengakses folder PDF: '.$dir);
+        }
         if (!$storage->put($relative, $data)) {
             throw new RuntimeException('Gagal menyimpan file PDF notulen ke disk lokal.');
         }
