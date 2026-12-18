@@ -22,9 +22,14 @@
 @endif
 <div class="metrics"><div><span>STATUS EMAIL</span><strong id="email-state">{{ $meeting->emailed_at ? 'Terkirim' : (config('meeting.mail_enabled') ? 'Belum terkirim' : 'Nonaktif') }}</strong></div><div><span>STATUS FILE FINAL DRIVE</span><strong id="drive-state">{{ config('meeting.drive_enabled') ? ucfirst($meeting->drive_status) : 'Nonaktif' }}</strong></div><div><span>JUMLAH AUDIO</span><strong>{{ $meeting->chunks_count }}</strong></div></div>
 @if($meeting->notes)
+@if(!empty($meeting->notes['departments']))
+@include('partials.department-minutes', ['meeting' => $meeting])
+@else
 <div class="content-section"><h3>Ringkasan eksekutif</h3><p>{{ $meeting->notes['executive_summary'] ?? '—' }}</p></div>
 <div class="content-section"><h3>Keputusan</h3><ul>@forelse($meeting->notes['decisions'] ?? [] as $line)<li>{{ $line }}</li>@empty<li>Belum disebutkan.</li>@endforelse</ul></div>
 <div class="content-section"><h3>Action Items</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Tugas</th><th>PIC</th><th>Deadline</th></tr></thead><tbody>@forelse($meeting->notes['action_items'] ?? [] as $action)<tr><td>{{ $action['task'] ?? '—' }}</td><td>{{ $action['pic'] ?? '—' }}</td><td>{{ $action['deadline'] ?? '—' }}</td></tr>@empty<tr><td colspan="3">Belum disebutkan.</td></tr>@endforelse</tbody></table></div></div>
+
+@endif
 @endif
 @if($meeting->transcript)<details class="transcript"><summary>Lihat transkrip lengkap</summary><pre>{{ $meeting->transcript }}</pre></details>@endif
 <p class="mini muted">Diagnostik server: <code>storage/logs/processing-worker.log</code>, <code>storage/logs/drive-worker.log</code>, dan <code>storage/logs/laravel.log</code>. Progres halaman ini diperbarui setiap 5 detik.</p>

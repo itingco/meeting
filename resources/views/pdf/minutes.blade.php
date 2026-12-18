@@ -24,6 +24,9 @@ li { margin: 0 0 5px; }
 .footer { text-align: center; margin-top: 15px; font-size: 7.5pt; color: #8493a4; }
 </style></head>
 <body>
+@if(!empty($meeting->notes['departments']))
+@include('partials.department-minutes', ['meeting' => $meeting])
+@else
 <div class="header"><div class="brand">INGCO INDONESIA / MEETING INTELLIGENCE</div>
 <h1>NOTULEN RAPAT</h1><div class="subtitle">{{ $notes['title'] ?? $meeting->title }}</div></div>
 <table class="meta">
@@ -48,4 +51,6 @@ li { margin: 0 0 5px; }
 <h2>Rencana Follow Up</h2><ul>@forelse($notes['follow_up'] ?? [] as $item)@if(is_scalar($item))<li>{{ $item }}</li>@endif @empty<li>Belum disebutkan.</li>@endforelse</ul>
 <div class="note">Disusun otomatis berdasarkan transkripsi AI. Verifikasi kembali nama, angka, PIC, tenggat, dan keputusan sebelum digunakan sebagai dokumen resmi.</div>
 <div class="footer">INGCO Meeting AI - Internal &amp; Confidential</div>
+
+@endif
 </body></html>
