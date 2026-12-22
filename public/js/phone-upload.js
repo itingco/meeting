@@ -9,6 +9,16 @@
     const progress = form.querySelector('progress');
     const status = form.querySelector('[role=status]');
     const chunkSize = 1024 * 1024;
+    const order = form.querySelector('#phone-order');
+    const collator = new Intl.Collator('id', {numeric: true, sensitivity: 'base'});
+    function selectedFiles() {
+        return Array.from(picker.files).sort((a, b) => collator.compare(a.name, b.name))
+            .map(file => {
+                const ext = file.name.split('.').pop().toLowerCase();
+                const format = Object.hasOwn(aliases, ext) ? aliases[ext] : ext;
+                return {file, format, parts: Math.ceil(file.size / chunkSize)};
+            });
+    }
     let busy = false;
     let upload = null;
 
@@ -27,6 +37,13 @@
 
     picker.addEventListener('change', () => {
         upload = null;
+        const files = selectedFiles();
+        order.hidden = files.length < 2;
+        order.querySelector('ol').replaceChildren(...files.map(({file}) => {
+            const li = document.createElement('li');
+            li.textContent = file.name;
+            return li;
+        }));
         progress.hidden = true;
         status.textContent = '';
         title.disabled = false;
@@ -42,13 +59,15 @@
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (busy) return;
-        const file = picker.files[0];
-        const ext = file?.name.split('.').pop().toLowerCase();
-        const format = Object.hasOwn(aliases, ext) ? aliases[ext] : ext;
-        if (!file || !Object.hasOwn(formats, format) || !file.size || file.size > 1024 * chunkSize) {
-            status.textContent = 'Pilih rekaman dengan format yang didukung, tidak kosong, dan maksimal 1 GB (1.024 MB).';
+        const files = selectedFiles();
+        const count = files.reduce((sum, item) => sum + item.parts, 0);
+        const invalid = files.find(item => !item.file.size || !Object.hasOwn(formats, item.format));
+        if (invalid || !count || count > 1024) {
+            status.textContent = invalid ? invalid.file.name + ' kosong atau formatnya tidak didukung.'
+                : 'Pilih rekaman dengan total maksimal 1.024 bagian. Setiap file dibulatkan ke atas per 1 MB.';
             return;
         }
+        const {file, format} = files[0];
         if (document.getElementById('record-badge').textContent.trim() !== 'Siap merekam' ||
             !document.getElementById('recovery-notice').classList.contains('hidden')) {
             status.textContent = 'Selesaikan rekaman mikrofon terlebih dahulu.';
@@ -68,17 +87,22 @@
                 const meeting = await post(recorder.dataset.createUrl, body);
                 upload = {url: recorder.dataset.urlBase + '/' + meeting.uuid, next: 0, percent: 0};
             }
-            const count = Math.ceil(file.size / chunkSize);
-            while (upload.next < count) {
-                const i = upload.next;
-                status.textContent = 'Mengunggah bagian ' + (i + 1) + ' dari ' + count + '. Tetap buka halaman ini.';
-                const body = new FormData();
-                body.set('sequence', String(i));
-                body.set('mime_type', formats[format]);
-                body.set('audio', file.slice(i * chunkSize, (i + 1) * chunkSize), 'audio.part');
-                await post(upload.url + '/chunks', body);
-                upload.next++;
-                progress.value = upload.percent = Math.floor(upload.next * 100 / count);
+            let start = 0;
+            for (const [index, item] of files.entries()) {
+                while (upload.next < start + item.parts) {
+                    const part = upload.next - start;
+                    status.textContent = 'File ' + (index + 1) + '/' + files.length + ' · ' + item.file.name
+                        + ' · Bagian ' + (part + 1) + '/' + item.parts + '. Tetap buka halaman ini.';
+                    const body = new FormData();
+                    body.set('sequence', String(upload.next));
+                    body.set('mime_type', formats[item.format]);
+                    if (index > 0 && part === 0) body.set('file_start', '1');
+                    body.set('audio', item.file.slice(part * chunkSize, (part + 1) * chunkSize), 'audio.part');
+                    await post(upload.url + '/chunks', body);
+                    upload.next++;
+                    progress.value = upload.percent = Math.floor(upload.next * 100 / count);
+                }
+                start += item.parts;
             }
             status.textContent = 'Unggahan selesai. Menyiapkan notulen…';
             const finish = new FormData();

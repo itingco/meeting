@@ -4,6 +4,14 @@ namespace App\Support;
 
 final class RecordingFile
 {
+    // Stored on the first chunk of each additional uploaded file.
+    public const FILE_START = ';start=1';
+
+    public static function compatible(string $current, string $incoming): bool
+    {
+        return $current === $incoming || (self::extension($current) && self::extension($incoming));
+    }
+
     // Canonical extension => MIME, FFmpeg demuxer.
     private const TYPES = [
         'm4a' => ['audio/mp4', 'mov'],

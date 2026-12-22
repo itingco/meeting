@@ -81,10 +81,11 @@ class MeetingController extends Controller
         if ($format && ($sequence >= 1024 || $request->file('audio')->getSize() > 1024 * 1024)) {
             return response()->json(['error'=>'Batas unggahan 1024 bagian, maksimal 1 MB per bagian.'], 422);
         }
-        if ($format && $sequence === 0 && !RecordingFile::matches($format, $request->file('audio')->getRealPath())) {
+        $newFile = $format && $sequence > 0 && $request->boolean('file_start');
+        if ($format && ($sequence === 0 || $newFile) && !RecordingFile::matches($format, $request->file('audio')->getRealPath())) {
             return response()->json(['error'=>'Isi file tidak sesuai dengan format rekaman yang dipilih.'], 422);
         }
-        if ($meeting->mime_type && $meeting->mime_type !== $mime) {
+        if ($meeting->mime_type && !RecordingFile::compatible($meeting->mime_type, $mime)) {
             return response()->json(['error'=>'Format rekaman berubah.'], 409);
         }
         $existing = MeetingChunk::where('meeting_id', $meeting->id)->where('sequence', $sequence)->first();
@@ -95,13 +96,13 @@ class MeetingController extends Controller
             throw new RuntimeException('Tidak dapat menyimpan chunk audio.');
         }
         try {
-            DB::transaction(function () use ($meeting,$sequence,$mime,$path,$uploaded) {
+            DB::transaction(function () use ($meeting,$sequence,$mime,$path,$uploaded,$newFile) {
                 $locked=Meeting::whereKey($meeting->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status!=='recording') throw new RuntimeException('Rekaman sudah ditutup.');
-                if ($locked->mime_type && $locked->mime_type!==$mime) throw new RuntimeException('Codec berubah di tengah rekaman. Mohon buat meeting baru.');
+                if ($locked->mime_type && !RecordingFile::compatible($locked->mime_type, $mime)) throw new RuntimeException('Codec berubah di tengah rekaman. Mohon buat meeting baru.');
                 if (!$locked->mime_type) $locked->update(['mime_type'=>$mime]);
                 MeetingChunk::firstOrCreate(['meeting_id'=>$meeting->id,'sequence'=>$sequence], [
-                    'mime_type'=>$mime, 'local_path'=>$path, 'size_bytes'=>$uploaded->getSize(),
+                    'mime_type'=>$mime.($newFile ? RecordingFile::FILE_START : ''), 'local_path'=>$path, 'size_bytes'=>$uploaded->getSize(),
                     'drive_status'=>config('meeting.drive_enabled') ? 'pending' : 'disabled',
                 ]);
             });

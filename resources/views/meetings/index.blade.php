@@ -28,22 +28,26 @@
 <form id="phone-upload" class="panel feature-card stack" style="min-width:0;gap:12px" data-formats="{{ json_encode(\App\Support\RecordingFile::formats()) }}">
     <div>
         <h3>Unggah rekaman HP</h3>
-        <p>Pilih file asli dari aplikasi perekam suara. Tidak perlu mengaktifkan mikrofon.</p>
+        <p>Pilih satu atau beberapa rekaman untuk satu notulen. File diurutkan berdasarkan nama, misalnya Rapat 1, Rapat 2, Rapat 10.</p>
     </div>
     <div>
         <label class="field-label" for="phone-title">Judul meeting</label>
-        <input id="phone-title" maxlength="180" placeholder="Otomatis dari nama file">
+        <input id="phone-title" maxlength="180" placeholder="Otomatis dari nama file pertama">
     </div>
     <div>
         <label class="field-label" for="phone-file">File rekaman</label>
-        <input type="file" id="phone-file" required style="width:100%;max-width:100%" accept="audio/*,.m4a,.mp4,.3gp,.3ga,.3gpp,.aac,.amr,.mp3,.wav,.ogg,.oga,.opus,.webm,.flac">
-        <p>M4A, MP4, 3GP, 3GA, AAC, AMR, MP3, WAV, OGG, Opus, WebM atau FLAC. Maksimal 1 GB (1.024 MB).</p>
+        <input type="file" id="phone-file" multiple required style="width:100%;max-width:100%" accept="audio/*,.m4a,.mp4,.3gp,.3ga,.3gpp,.aac,.amr,.mp3,.wav,.ogg,.oga,.opus,.webm,.flac">
+        <p>M4A, MP4, 3GP, 3GA, AAC, AMR, MP3, WAV, OGG, Opus, WebM atau FLAC. Total maksimal 1 GB dan 1.024 bagian unggahan.</p>
+        <div id="phone-order" hidden>
+            <strong>Urutan pemutaran</strong>
+            <ol style="max-height:150px;overflow:auto;overflow-wrap:anywhere;padding-left:2rem"></ol>
+        </div>
     </div>
     <button type="submit" class="button primary wide">Unggah &amp; buat notulen</button>
     <progress hidden style="width:100%;accent-color:var(--orange)" max="100" value="0" aria-label="Progres unggahan"></progress>
     <div role="status" class="muted mini" style="overflow-wrap:anywhere"></div>
 </form>
-<script defer src="{{ asset('js/phone-upload.js') }}?v=2"></script>
+<script defer src="{{ asset('js/phone-upload.js') }}?v=3"></script>
 <section class="panel feature-card"><div class="mini-icon amber">☁</div><h3>Backup bertahap</h3><p>Potongan audio dikirim ke server sekitar setiap 15 detik dan diupload ke Google Drive melalui antrean. Saat halaman masuk background, recorder juga diminta menutup chunk aktif agar bagian terakhir lebih aman.</p></section><section class="panel feature-card"><div class="mini-icon blue">✧</div><h3>Status terpantau</h3><p>Lihat jumlah antrean, jumlah audio yang sudah masuk Drive, tahap transkripsi, PDF, dan email.</p></section><section class="panel feature-card"><div class="mini-icon green">✉</div><h3>PDF &amp; email</h3><p>Hasil ditujukan ke <b>{{ config('meeting.initial_recipient') }}</b> ketika pengiriman email diaktifkan.</p><p class="mini muted">Pengiriman: {{ config('meeting.mail_enabled') ? 'aktif' : 'nonaktif' }}</p></section></aside>
 </div>
 @if($historyAccess)

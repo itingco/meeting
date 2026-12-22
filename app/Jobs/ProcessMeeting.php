@@ -64,7 +64,9 @@ class ProcessMeeting implements ShouldQueue
                     if (!$storage->exists($chunk->local_path)) {
                         throw new RuntimeException('Potongan audio #'.$chunk->sequence.' hilang.');
                     }
-                    $startsNewSession = $index===0 || (!$format && $this->startsNewContainer(
+                    $startsNewSession = $index===0
+                        || ($format && str_ends_with($chunk->mime_type, RecordingFile::FILE_START))
+                        || (!$format && $this->startsNewContainer(
                         $storage->path($chunk->local_path),
                         (string)$meeting->mime_type
                     ));
@@ -78,7 +80,12 @@ class ProcessMeeting implements ShouldQueue
 
                 $sessionFiles=[];
                 foreach ($groups as $groupIndex=>$group) {
-                    $sessionRelative=$base.'/capture-session-'.str_pad((string)$groupIndex,3,'0',STR_PAD_LEFT).'.'.$ext;
+                    $source = $format;
+                    if ($format && $groupIndex > 0) {
+                        $source = RecordingFile::extension(substr($group[0]->mime_type, 0, -strlen(RecordingFile::FILE_START)));
+                        if (!$source) throw new RuntimeException('Format bagian rekaman tidak dikenal.');
+                    }
+                    $sessionRelative=$base.'/capture-session-'.str_pad((string)$groupIndex,3,'0',STR_PAD_LEFT).'.'.($source ?? $ext);
                     $output=fopen($storage->path($sessionRelative),'wb');
                     if (!$output) throw new RuntimeException('Gagal membuat file audio session.');
                     try {
@@ -88,7 +95,21 @@ class ProcessMeeting implements ShouldQueue
                             try { stream_copy_to_stream($input,$output); } finally { fclose($input); }
                         }
                     } finally { fclose($output); }
-                    $sessionFiles[]=$storage->path($sessionRelative);
+                    if ($format && count($groups) > 1) {
+                        // Decode each independent container to a common lossless audio stream.
+                        $name = 'upload-'.$groupIndex.'.flac';
+                        $this->ffmpeg([
+                            '-nostdin','-hide_banner','-loglevel','error','-xerror','-y',
+                            ...RecordingFile::inputOptions($source), '-i',$storage->path($sessionRelative),
+                            '-map','0:a:0','-map_metadata','-1','-ac','1','-ar','16000',
+                            '-sample_fmt','s16','-c:a','flac','-abort_on','empty_output',
+                            $storage->path($base.'/'.$name)
+                        ]);
+                        $storage->delete($sessionRelative);
+                        $sessionFiles[]=$name;
+                    } else {
+                        $sessionFiles[]=$storage->path($sessionRelative);
+                    }
                 }
 
                 $final=$base.'/rekaman-final.m4a';
@@ -101,6 +122,19 @@ class ProcessMeeting implements ShouldQueue
                         '-vn','-ac','1','-ar','16000','-c:a','aac','-b:a','48k',
                         $storage->path($final)
                     ]);
+                } elseif ($format) {
+                    $playlist = $base.'/upload.ffconcat';
+                    $lines = array_map(fn ($name) => 'file '.$name, $sessionFiles);
+                    if (!$storage->put($playlist, "ffconcat version 1.0\n".implode("\n", $lines)."\n")) {
+                        throw new RuntimeException('Gagal menyimpan urutan rekaman.');
+                    }
+                    $this->ffmpeg([
+                        '-nostdin','-hide_banner','-loglevel','error','-xerror','-y',
+                        '-protocol_whitelist','file','-f','concat','-safe','1','-i',$storage->path($playlist),
+                        '-vn','-ac','1','-ar','16000','-c:a','aac','-b:a','48k',$storage->path($final)
+                    ]);
+                    $storage->delete($playlist);
+                    foreach ($sessionFiles as $name) $storage->delete($base.'/'.$name);
                 } else {
                     $concatRelative=$base.'/capture-sessions.ffconcat';
                     $lines=['ffconcat version 1.0'];
